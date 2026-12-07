@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>The Lampkeeper's Storm — a point and click tale</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #14100c; }
+  #stage { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
+  #frame { position: relative; width: min(100vw, 177.78vh); height: min(100vh, 56.25vw); }
+  #game { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .hud { position: absolute; left: 0; right: 0; pointer-events: none; font-family: Georgia, 'Times New Roman', serif; }
+  #titlebar { top: 0; padding: 10px 18px 0; display: flex; justify-content: space-between; align-items: flex-start; color: #f3e2b8; text-shadow: 0 1px 3px rgba(0,0,0,.8); }
+  #titlebar .name { font-size: 20px; font-style: italic; letter-spacing: .5px; }
+  #titlebar .hint { font-size: 13px; opacity: .85; text-align: right; max-width: 46%; }
+  #objective { top: 44px; left: 18px; font-size: 14px; color: #ffd98a; background: rgba(20,12,6,.55); border: 1px solid rgba(255,217,138,.35); border-radius: 8px; padding: 6px 10px; max-width: 420px; }
+  #dialogue { bottom: 86px; left: 50%; transform: translateX(-50%); width: min(700px, 86%); background: rgba(24,16,8,.88); border: 1px solid #c9a35f; border-radius: 10px; padding: 10px 16px 8px; color: #f7ead0; pointer-events: auto; cursor: pointer; box-shadow: 0 6px 24px rgba(0,0,0,.55); }
+  #dialogue.hidden { display: none; }
+  #dialogue .speaker { color: #ffd98a; font-weight: bold; font-size: 14px; letter-spacing: .4px; }
+  #dialogue .line { font-size: 17px; line-height: 1.45; margin-top: 3px; }
+  #dialogue .more { text-align: right; font-size: 11px; color: #d8b978; margin-top: 4px; }
+  #inventory { bottom: 14px; left: 50%; transform: translateX(-50%); display: flex; gap: 10px; align-items: center; background: rgba(24,16,8,.85); border: 1px solid #c9a35f; border-radius: 10px; padding: 8px 12px; pointer-events: auto; }
+  #inventory .label { color: #d8b978; font-size: 12px; letter-spacing: 1px; text-transform: uppercase; margin-right: 2px; }
+  .slot { width: 56px; height: 56px; border: 1px solid #8a6f3f; border-radius: 8px; background: rgba(0,0,0,.35); display: flex; align-items: center; justify-content: center; cursor: pointer; position: relative; }
+  .slot.selected { border-color: #ffd98a; box-shadow: 0 0 0 2px rgba(255,217,138,.45), 0 0 14px rgba(255,217,138,.5); }
+  .slot.empty { cursor: default; }
+  .slot canvas { width: 46px; height: 46px; }
+  .slot .tag { position: absolute; bottom: -1px; right: 3px; font-size: 10px; color: #ffe9b0; text-shadow: 0 1px 2px #000; }
+  #toast { bottom: 86px; left: 50%; transform: translateX(-50%); background: rgba(24,16,8,.9); color: #ffe9b0; border: 1px solid #c9a35f; border-radius: 8px; padding: 8px 14px; font-size: 15px; font-style: italic; white-space: nowrap; }
+  #toast.hidden { display: none; }
+  #ending { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(10,6,2,.45); pointer-events: auto; }
+  #ending.hidden { display: none; }
+  #ending .card { width: min(560px, 86%); text-align: center; background: linear-gradient(180deg, #2a1c0e, #1a1208); border: 1px solid #e8c87a; border-radius: 14px; padding: 28px 30px 24px; color: #f7ead0; box-shadow: 0 12px 48px rgba(0,0,0,.7); }
+  #ending h1 { margin: 0 0 6px; font-size: 30px; color: #ffd98a; font-style: italic; }
+  #ending p { font-size: 16px; line-height: 1.55; margin: 8px 0; }
+  #ending .stats { font-size: 13px; color: #d8b978; margin-top: 10px; }
+  #again { margin-top: 16px; font-family: Georgia, serif; font-size: 16px; background: #c9a35f; color: #241708; border: none; border-radius: 8px; padding: 10px 22px; cursor: pointer; }
+  #again:hover { background: #ffd98a; }
+  #hoverTip { position: absolute; pointer-events: none; background: rgba(24,16,8,.92); color: #ffe9b0; border: 1px solid #c9a35f; border-radius: 6px; padding: 4px 9px; font-size: 13px; font-style: italic; white-space: nowrap; transform: translate(-50%, -130%); }
+  #hoverTip.hidden { display: none; }
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="frame">
+    <canvas id="game" width="1280" height="720" aria-label="The Lampkeeper's Storm: a point and click adventure in a lighthouse keeper's cottage"></canvas>
+    <div class="hud" id="titlebar">
+      <div class="name">The Lampkeeper&rsquo;s Storm</div>
+      <div class="hint">Click the glowing things &middot; arrows + Enter work too</div>
+    </div>
+    <div class="hud" id="objective">Relight the great lamp before the ship reaches the rocks.</div>
+    <div class="hud hidden" id="toast"></div>
+    <div class="hud hidden" id="dialogue">
+      <div class="speaker"></div>
+      <div class="line"></div>
+      <div class="more">click to continue &rsaquo;</div>
+    </div>
+    <div class="hud" id="inventory">
+      <span class="label">Satchel</span>
+      <div class="slot empty" id="slot-0"><span class="tag"></span></div>
+      <div class="slot empty" id="slot-1"><span class="tag"></span></div>
+    </div>
+    <div id="hoverTip" class="hidden"></div>
+    <div id="ending" class="hidden">
+      <div class="card">
+        <h1>The light is back!</h1>
+        <p>The great lamp burns gold again, and out on the black water the <i>Meridian</i> turns away from the rocks. Wren laughs, Ember purrs, and the storm — for once — feels like it is losing.</p>
+        <p class="stats" id="endStats"></p>
+        <button id="again">Play again</button>
+      </div>
+    </div>
+  </div>
+</div>
+<p id="status" role="status" aria-live="polite"></p>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
